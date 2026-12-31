@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: sentinelai-redis
+    ports:
+      - "6379:6379"
+    restart: always
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: sentinelai-postgres
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: sentinel_password_2026
+      POSTGRES_DB: sentinelai_db
+    ports:
+      - "5432:5432"
+    restart: always
+
+  identity-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.identity
+    container_name: sentinelai-identity
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=sqlite:///database/sentinelai.db
+      - SECRET_KEY=sentinelai-secret-key-super-secure-2026
+    depends_on:
+      - redis
+      - postgres
+
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.gateway
+    container_name: sentinelai-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - IDENTITY_SERVICE_URL=http://identity-service:8001
+      - REDIS_HOST=redis
+    depends_on:
+      - identity-service
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: sentinelai-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api-gateway

@@ -1,0 +1,174 @@
+version: "3.9"
+
+services:
+  # ── Identity Service (Auth, JWT, RBAC) ──────────────────────────────
+  identity-service:
+    build:
+      context: ./services/identity-service
+    container_name: sentinelai-identity
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=sqlite:////app/database/sentinelai.db
+    volumes:
+      - ./database:/app/database
+    command: uvicorn app:app --host 0.0.0.0 --port 8001 --log-level warning
+    restart: unless-stopped
+
+  # ── Detection Engine (ML-based NIDS) ────────────────────────────────
+  detection-engine:
+    build:
+      context: ./services/detection-engine
+    container_name: sentinelai-detection
+    ports:
+      - "8002:8002"
+    command: uvicorn app:app --host 0.0.0.0 --port 8002 --log-level warning
+    restart: unless-stopped
+
+  # ── Intelligence Engine (GeoIP, MITRE, Threat Feeds) ────────────────
+  intelligence-engine:
+    build:
+      context: ./services/intelligence-engine
+    container_name: sentinelai-intel
+    ports:
+      - "8003:8003"
+    command: uvicorn app:app --host 0.0.0.0 --port 8003 --log-level warning
+    restart: unless-stopped
+
+  # ── Decision Engine (Risk Scoring, Asset Registry) ───────────────────
+  decision-engine:
+    build:
+      context: ./services/decision-engine
+    container_name: sentinelai-decision
+    ports:
+      - "8004:8004"
+    command: uvicorn app:app --host 0.0.0.0 --port 8004 --log-level warning
+    restart: unless-stopped
+
+  # ── Response Orchestrator (Automated Playbooks) ─────────────────────
+  response-orchestrator:
+    build:
+      context: ./services/response-orchestrator
+    container_name: sentinelai-response
+    ports:
+      - "8005:8005"
+    command: uvicorn app:app --host 0.0.0.0 --port 8005 --log-level warning
+    restart: unless-stopped
+
+  # ── AI Security Copilot (LLM Query Engine) ───────────────────────────
+  ai-copilot:
+    build:
+      context: ./services/ai-copilot
+    container_name: sentinelai-copilot
+    ports:
+      - "8006:8006"
+    command: uvicorn app:app --host 0.0.0.0 --port 8006 --log-level warning
+    restart: unless-stopped
+
+  # ── Threat Hunting & Analytics ───────────────────────────────────────
+  threat-hunting:
+    build:
+      context: ./services/threat-hunting
+    container_name: sentinelai-hunting
+    ports:
+      - "8007:8007"
+    command: uvicorn app:app --host 0.0.0.0 --port 8007 --log-level warning
+    restart: unless-stopped
+
+  # ── Simulation Engine (Synthetic Attacks) ───────────────────────────
+  simulation-engine:
+    build:
+      context: ./services/simulation-engine
+    container_name: sentinelai-simulation
+    ports:
+      - "8008:8008"
+    command: uvicorn app:app --host 0.0.0.0 --port 8008 --log-level warning
+    restart: unless-stopped
+
+  # ── Reporting & Compliance Service ──────────────────────────────────
+  reporting-service:
+    build:
+      context: ./services/reporting-service
+    container_name: sentinelai-reporting
+    ports:
+      - "8009:8009"
+    command: uvicorn app:app --host 0.0.0.0 --port 8009 --log-level warning
+    restart: unless-stopped
+
+  # ── Packet Capture Engine (M7) ──────────────────────────────────────
+  packet-capture:
+    build:
+      context: ./services/packet-capture
+    container_name: sentinelai-packet-capture
+    ports:
+      - "8010:8010"
+    command: uvicorn app:app --host 0.0.0.0 --port 8010 --log-level warning
+    network_mode: host        # Required for raw packet capture on host network
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    restart: unless-stopped
+
+  # ── Notification & Alert Engine (M17) ───────────────────────────────
+  notification-service:
+    build:
+      context: ./services/notification-service
+    container_name: sentinelai-notifications
+    ports:
+      - "8011:8011"
+    environment:
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_TO=${SMTP_TO:-}
+    command: uvicorn app:app --host 0.0.0.0 --port 8011 --log-level warning
+    restart: unless-stopped
+
+  # ── API Gateway & WebSocket Hub ──────────────────────────────────────
+  api-gateway:
+    build:
+      context: ./api-gateway
+    container_name: sentinelai-gateway
+    ports:
+      - "8000:8000"
+    depends_on:
+      - identity-service
+      - detection-engine
+      - intelligence-engine
+      - decision-engine
+      - response-orchestrator
+      - ai-copilot
+      - threat-hunting
+      - simulation-engine
+      - reporting-service
+      - packet-capture
+      - notification-service
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --log-level warning
+    restart: unless-stopped
+
+  # ── React Frontend Dashboard ─────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sentinelai-frontend
+    ports:
+      - "3000:80"        # Nginx serves built React app on port 80 inside container
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+
+  # ── Nginx Reverse Proxy ──────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: sentinelai-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api-gateway
+      - frontend
+    restart: unless-stopped
+
+volumes:
+  db_data:
